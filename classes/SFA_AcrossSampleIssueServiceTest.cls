@@ -40,27 +40,41 @@ private class SFA_AcrossSampleIssueServiceTest {
         String userId = String.valueOf(UserInfo.getUserId());
         // 通知判定にだけ使用するID。Caseは登録しない。
         Id caseId = Id.valueOf('500000000000001');
-        Case before = new Case(Id = caseId, Status = 'Draft', ACROSS_FIX_PRIC__c = 100, OppoMailTo__c = userId);
+        Date deliveryDate = Date.today().addDays(10);
+        Case before = new Case(Id = caseId, Status = 'Draft', ACROSS_DELV_DATE__c = deliveryDate,
+            ACROSS_FIX_PRIC__c = 100, OppoMailTo__c = userId);
         Case after = before.clone(true, false, false, false);
 
         Test.startTest();
         Map<Id, Case> previousById = new Map<Id, Case>{caseId => before};
         SFA_AcrossSampleIssueService.notifySampleRequestChanged(new List<Case>{after}, previousById);
-        before.Status = 'CANCEL';
-        after.Status = 'CANCEL';
+        System.assertEquals(0, Limits.getEmailInvocations(), '納期に変更がない場合は通知しない。');
+
         after.ACROSS_FIX_PRIC__c = 200;
         SFA_AcrossSampleIssueService.notifySampleRequestChanged(new List<Case>{after}, previousById);
+        System.assertEquals(0, Limits.getEmailInvocations(), '価格のみ変更した場合は通知しない。');
+
+        before.Status = 'CANCEL';
+        after.Status = 'CANCEL';
+        after.ACROSS_DELV_DATE__c = deliveryDate.addDays(1);
+        SFA_AcrossSampleIssueService.notifySampleRequestChanged(new List<Case>{after}, previousById);
+        System.assertEquals(0, Limits.getEmailInvocations(), 'CANCEL状態では納期が変更されても通知しない。');
+
         before.Status = 'Draft';
+        after.Status = 'Draft';
         after.OppoMailTo__c = null;
         SFA_AcrossSampleIssueService.notifySampleRequestChanged(new List<Case>{after}, previousById);
+        System.assertEquals(0, Limits.getEmailInvocations(), 'To未設定の場合は納期が変更されても通知しない。');
+
         SFA_AcrossSampleIssueService.sendNotification(
             new List<Case>{new Case(OppoMailCc7__c = 'invalid')},
             'Unused_Test_Template',
             false
         );
-        System.assertEquals(0, Limits.getEmailInvocations(), '通知対象外の変更や無効な宛先には送信しない。');
+        System.assertEquals(0, Limits.getEmailInvocations(), '無効な宛先には送信しない。');
         Test.stopTest();
     }
+
 
     @IsTest
     static void sendNotificationInvokesEmailForEligibleRecipient() {
