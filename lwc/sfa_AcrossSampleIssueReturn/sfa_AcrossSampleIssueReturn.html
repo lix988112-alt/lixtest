@@ -1,0 +1,37 @@
+<template>
+    <lightning-quick-action-panel header="SFAに差戻し">
+        <div class="slds-p-around_medium">
+            <template lwc:if={isLoading}>
+                <lightning-spinner alternative-text="読み込み中" size="small"></lightning-spinner>
+            </template>
+            <template lwc:if={statusMessage}>
+                <p class="slds-m-bottom_small slds-text-color_error" role="status">{statusMessage}</p>
+            </template>
+            <!-- 参照モード -->
+            <template lwc:if={isReadOnly}>
+                <div class="slds-form-element slds-form-element_readonly">
+                    <span class="slds-form-element__label">
+                        本社コメント
+                    </span>
+                    <div class="slds-form-element__control slds-m-top_x-small">
+                        <div class="slds-form-element__static slds-text-body_regular">
+                            <lightning-formatted-text value={returnReason}>
+                            </lightning-formatted-text>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            <!-- 入力モード -->
+            <template lwc:else>
+                <lightning-textarea label="本社コメント" value={returnReason} required disabled={isProcessing} onchange={handleReasonChange}>
+                </lightning-textarea>
+            </template>
+        </div>
+        <div slot="footer">
+            <lightning-button label="閉じる" onclick={handleCancel}>
+            </lightning-button>
+            <lightning-button class="slds-m-left_small" variant="brand" label="実行" onclick={handleReturn} disabled={isExecuteDisabled}>
+            </lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

@@ -1,0 +1,531 @@
+<template>
+    <div class="sample-panel">
+        <header class="sample-panel-header">
+            <h2 class="sample-panel-title">{panelHeader}</h2>
+        </header>
+        <section class="sample-form" aria-busy={busy}>
+            <template if:true={showGlobalSpinner}>
+                <lightning-spinner alternative-text="Processing" size="small">
+                </lightning-spinner>
+            </template>
+            <template if:true={errorMessage}>
+                <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_medium" role="alert">{errorMessage}</div>
+            </template>
+            <template if:true={showReturnReason}>
+                <section class="return-reason slds-m-bottom_medium">
+                    <div class="slds-text-title_bold">{label.HQComment}</div>
+                    <div class="pre-line slds-m-top_x-small">{returnReason}</div>
+                </section>
+            </template>
+            <template if:true={isInputStep}>
+                <template for:each={exactsMissingWarnings} for:item="warning">
+                    <div key={warning.key} class="slds-notify slds-notify_alert slds-alert_warning slds-m-top_medium" role="alert">
+                        <span class="slds-assistive-text">warning</span>
+                        <h2>{warning.message}</h2>
+                    </div>
+                </template>
+                <template if:false={loading}>
+                    <lightning-accordion class="input-accordion" allow-multiple-sections-open active-section-name={activeInputSections}>
+                        <!-- 対象商品 -->
+                        <template if:true={canSelectOpportunityProducts}>
+                            <lightning-accordion-section name="products" label={label.TargetProduct}>
+                                <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                                    <lightning-datatable key-field="opportunityLineItemId" data={productRows} columns={columns} selected-rows={selectedRows} onrowselection={handleRowSelection} is-loading={loading}>
+                                    </lightning-datatable>
+                                </div>
+                            </lightning-accordion-section>
+                        </template>
+                        <!-- サンプル製品名選択 -->
+                        <template if:true={hasSelectedProductMasterRows}>
+                            <lightning-accordion-section name="productMasters" label={label.SelectedProductDetails}>
+                                <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                                    <template for:each={selectedProductMasterRows} for:item="row">
+                                        <div key={row.opportunityLineItemId} class="slds-box slds-theme_default slds-m-bottom_small">
+                                            <div class="slds-grid slds-gutters slds-wrap slds-align-end">
+                                                <div class="slds-col slds-size_1-of-2">
+                                                    <lightning-input type="text" label={label.OpportunityProduct} value={row.productName} disabled>
+                                                    </lightning-input>
+                                                </div>
+                                                <div class="slds-col slds-size_1-of-2">
+                                                    <lightning-input type="number" label={label.RequestedTransferPrice} value={row.requestPrice} min="0" max="9999999.99" step="0.01" data-opportunity-line-item-id={row.opportunityLineItemId} onchange={handleRequestPriceChange} disabled={mutationDisabled}>
+                                                    </lightning-input>
+                                                </div>
+                                                <div class="slds-col slds-size_1-of-2">
+                                                    <lightning-record-picker label={label.SampleProductName} placeholder="Search Product..." object-api-name="ProductMaster__c" value={row.productMasterId} data-opportunity-line-item-id={row.opportunityLineItemId} display-info={productMasterDisplayInfo} matching-info={productMasterMatchingInfo} filter={productMasterFilter} required onchange={handleProductMasterChange} disabled={mutationDisabled}>
+                                                    </lightning-record-picker>
+                                                </div>
+                                                <div class="slds-col slds-size_1-of-2">
+                                                    <lightning-input type="text" label={label.ProductCode} value={row.productMasterCode} disabled>
+                                                    </lightning-input>
+                                                </div>
+                                                <div class="slds-col slds-size_1-of-2">
+                                                    <lightning-input type="text" label={label.SWIRProduct} value={row.swirDisplay} disabled>
+                                                    </lightning-input>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </lightning-accordion-section>
+                            <!-- 添付資料アップロード：SWIR以外の商品でも常に表示 -->
+                            <lightning-accordion-section name="attachments" label={label.AttachedDocuments}>
+                                <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                                    <template if:true={canEditAttachments}>
+                                        <template if:true={hasSwirProduct}>
+                                            <div class="swir-warning slds-m-bottom_medium" role="alert">
+                                                <lightning-icon icon-name="utility:warning" size="x-small" variant="warning" class="swir-warning-icon" aria-hidden="true"></lightning-icon>
+                                                <span>{label.SwirLetterRequired}</span>
+                                            </div>
+                                        </template>
+                                        <lightning-file-upload label={label.FileUpload} record-id={attachmentRecordId} onuploadfinished={handleUploadFinished} disabled={attachmentDisabled}>
+                                        </lightning-file-upload>
+                                        <template for:each={inputUploadedFiles} for:item="file">
+                                            <div key={file.documentId} class="slds-grid slds-gutters slds-m-bottom_small slds-align_absolute-center">
+                                                <div class="slds-col slds-size_1-of-2">
+                                                    <lightning-icon icon-name="doctype:attachment" size="x-small" class="slds-m-right_x-small">
+                                                    </lightning-icon>
+                                                    <lightning-formatted-url value={file.downloadUrl} label={file.name} target="_blank"></lightning-formatted-url>
+                                                </div>
+                                                <div class="slds-col slds-size_5-of-12">
+                                                    <template lwc:if={file.editable}>
+                                                        <lightning-combobox label={label.DocumentType} variant="label-hidden" value={file.fileType} options={fileTypeOptions} data-id={file.documentId} onchange={handleFileTypeChange} disabled={attachmentDisabled}>
+                                                        </lightning-combobox>
+                                                    </template>
+                                                    <template lwc:else><span>{file.fileTypeLabel}</span></template>
+                                                </div>
+                                                <div class="slds-col slds-size_1-of-12 slds-text-align_right">
+                                                    <template lwc:if={file.deletable}>
+                                                        <lightning-button-icon icon-name="utility:delete" alternative-text={label.Delete} title={label.Delete} data-id={file.documentId} disabled={attachmentDisabled} onclick={handleDeleteFile}>
+                                                        </lightning-button-icon>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </template>
+                                    <template if:false={canEditAttachments}>
+                                        <!-- 参照モードでは全添付資料を読取専用で表示する。 -->
+                                        <template for:each={confirmUploadedFiles} for:item="file">
+                                            <div key={file.documentId} class="slds-m-bottom_small">
+                                                <lightning-formatted-url value={file.downloadUrl} label={file.name} target="_blank">
+                                                </lightning-formatted-url>
+                                                <span class="slds-m-left_small">{file.fileTypeLabel}</span>
+                                            </div>
+                                        </template>
+                                    </template>
+                                </div>
+                            </lightning-accordion-section>
+                        </template>
+                        <!-- 販売会社/代理店/最終顧客情報 -->
+                        <lightning-accordion-section name="customer" label={label.CustomerInformation}>
+                            <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                                <div class="slds-box slds-theme_default">
+                                    <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                        <!-- Sales: Account審査警告（該当時のみ赤字表示） -->
+                                        <template if:true={showSalesBCustomerWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.BCustomerWarning}</div>
+                                        </template>
+                                        <template if:true={showSalesDeadlineExpiredWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.ExactsExpired}</div>
+                                        </template>
+                                        <dt class="slds-item_label">{label.SalesAccountName}</dt>
+                                        <dd class="slds-item_detail">
+                                            <template lwc:if={salesAccountUrl}>
+                                                <lightning-formatted-url value={salesAccountUrl} label={custInfo.salesCustName} target="_blank">
+                                                </lightning-formatted-url>
+                                            </template>
+                                            <template lwc:else>{custInfo.salesCustName}</template>
+                                        </dd>
+                                        <dt class="slds-item_label">{label.SalesAccountExactsNumber}</dt>
+                                        <dd class="slds-item_detail">
+                                            <template lwc:if={salesExactsUrl}>
+                                                <lightning-formatted-url value={salesExactsUrl} label={custInfo.salesExactSid} target="_blank">
+                                                </lightning-formatted-url>
+                                            </template>
+                                            <template lwc:else>{custInfo.salesExactSid}</template>
+                                        </dd>
+                                        <dt class="slds-item_label">{label.SalesAccountCountryRegion}</dt>
+                                        <dd class="slds-item_detail">{custInfo.salesDestination}</dd>
+                                        <dt class="slds-item_label">{label.SalesAccountAddress}</dt>
+                                        <dd class="slds-item_detail">
+                                            <lightning-input type="text" variant="label-hidden" value={custInfo.salesLocation} data-field="salesLocation" onchange={handleCustomerAddressChange} disabled={mutationDisabled}>
+                                            </lightning-input>
+                                        </dd>
+                                        <div class="confirm-break">
+                                        </div>
+                                        <!-- Route: Account審査警告（該当時のみ赤字表示） -->
+                                        <template if:true={showRouteBCustomerWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.BCustomerWarning}</div>
+                                        </template>
+                                        <template if:true={showRouteDeadlineExpiredWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.ExactsExpired}</div>
+                                        </template>
+                                        <dt class="slds-item_label">{label.RouteAccountName}</dt>
+                                        <dd class="slds-item_detail">
+                                            <template lwc:if={isRouteAccountEditable}>
+                                                 <lightning-record-picker label={label.RouteAccountName} variant="label-hidden"
+                                                     placeholder="Search Account..." object-api-name="Account"
+                                                     value={custInfo.distributionAccountId1} filter={routeAccountFilter}
+                                                     onchange={handleRouteCustomerChange} disabled={mutationDisabled}>
+                                                 </lightning-record-picker>
+                                             </template>
+                                            <template lwc:if={routeAccountUrl}>
+                                                <lightning-formatted-url value={routeAccountUrl} label={custInfo.routeCustName} target="_blank">
+                                                </lightning-formatted-url>
+                                            </template>
+                                            <template lwc:else>{custInfo.routeCustName}</template>
+                                        </dd>
+                                        <dt class="slds-item_label">{label.RouteAccountExactsNumber}</dt>
+                                        <dd class="slds-item_detail">
+                                            <template lwc:if={routeExactsUrl}>
+                                                <lightning-formatted-url value={routeExactsUrl} label={custInfo.routeExactSid} target="_blank">
+                                                </lightning-formatted-url>
+                                            </template>
+                                            <template lwc:else>{custInfo.routeExactSid}</template>
+                                        </dd>
+                                        <dt class="slds-item_label">{label.RouteAccountCountryRegion}</dt>
+                                        <dd class="slds-item_detail">{custInfo.routeDestination}</dd>
+                                        <dt class="slds-item_label">{label.RouteAccountAddress}</dt>
+                                        <dd class="slds-item_detail">
+                                            <lightning-input type="text" variant="label-hidden" value={custInfo.routeLocation} data-field="routeLocation" onchange={handleCustomerAddressChange} disabled={mutationDisabled}>
+                                            </lightning-input>
+                                        </dd>
+                                        <div class="confirm-break">
+                                        </div>
+                                        <!-- Final: Account審査警告（該当時のみ赤字表示） -->
+                                        <template if:true={showFinalBCustomerWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.BCustomerWarning}</div>
+                                        </template>
+                                        <template if:true={showFinalDeadlineExpiredWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.ExactsExpired}</div>
+                                        </template>
+                                        <dt class="slds-item_label">{label.FinalAccountName}</dt>
+                                        <dd class="slds-item_detail">
+                                            <template lwc:if={finalAccountUrl}>
+                                                <lightning-formatted-url value={finalAccountUrl} label={custInfo.finalCustName} target="_blank">
+                                                </lightning-formatted-url>
+                                            </template>
+                                            <template lwc:else>{custInfo.finalCustName}</template>
+                                        </dd>
+                                        <dt class="slds-item_label">{label.FinalAccountExactsNumber}</dt>
+                                        <dd class="slds-item_detail">
+                                            <template lwc:if={finalExactsUrl}>
+                                                <lightning-formatted-url value={finalExactsUrl} label={custInfo.finalExactSid} target="_blank">
+                                                </lightning-formatted-url>
+                                            </template>
+                                            <template lwc:else>{custInfo.finalExactSid}</template>
+                                        </dd>
+                                        <dt class="slds-item_label">{label.FinalAccountCountryRegion}</dt>
+                                        <dd class="slds-item_detail">{custInfo.finalDestination}</dd>
+                                        <dt class="slds-item_label">{label.FinalAccountAddress}</dt>
+                                        <dd class="slds-item_detail">
+                                            <lightning-input type="text" variant="label-hidden" value={custInfo.finalLocation} data-field="finalLocation" onchange={handleCustomerAddressChange} disabled={mutationDisabled}>
+                                            </lightning-input>
+                                        </dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </lightning-accordion-section>
+                        <!-- 依頼内容・メール -->
+                        <lightning-accordion-section name="request" label={label.RequestDetails}>
+                            <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                                <div class="slds-grid slds-gutters slds-wrap">
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-combobox label={label.SampleStatus} value={sampleStatus} options={sampleStatusOptions} onchange={handleSampleStatusChange} disabled={mutationDisabled}>
+                                        </lightning-combobox>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-input type="number" label={label.RequestedQuantity} value={requestQty} min="0" max="9999999" step="1" onchange={handleRequestQtyChange} disabled={mutationDisabled}>
+                                        </lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-input type="date"  date-style="short" label={label.RequestedDeliveryDate} value={requestDelvDate} onchange={handleRequestDate} disabled={mutationDisabled}>
+                                        </lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-combobox label={label.Currency} value={currencyIsoCode} options={currencyOptions} onchange={handleCurrencyChange} disabled={mutationDisabled}>
+                                        </lightning-combobox>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1">
+                                        <lightning-textarea label={label.Remarks} value={remarks} onchange={handleRemarksChange} disabled={mutationDisabled}>
+                                        </lightning-textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </lightning-accordion-section>
+                        <!-- 送信先 -->
+                        <lightning-accordion-section name="recipients" label={label.Recipient}>
+                            <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                                <template if:true={showRecipientPickers}>
+                                    <div class="slds-grid slds-gutters slds-wrap">
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                            <lightning-record-picker label={label.RecipientTo} placeholder="Search User..." object-api-name="User" filter={recipientUserFilter} value={toUserId} onchange={handleToUserChange} required disabled={mutationDisabled}>
+                                            </lightning-record-picker>
+                                        </div>
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                            <lightning-record-picker label={label.RecipientCc1} placeholder="Search User..." object-api-name="User" filter={recipientUserFilter} value={cc1UserId} data-field="cc1UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                            </lightning-record-picker>
+                                        </div>
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                            <lightning-record-picker label={label.RecipientCc2} placeholder="Search User..." object-api-name="User" filter={recipientUserFilter} value={cc2UserId} data-field="cc2UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                            </lightning-record-picker>
+                                        </div>
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                            <lightning-record-picker label={label.RecipientCc3} placeholder="Search User..." object-api-name="User" filter={recipientUserFilter} value={cc3UserId} data-field="cc3UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                            </lightning-record-picker>
+                                        </div>
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                            <lightning-record-picker label={label.RecipientCc4} placeholder="Search User..." object-api-name="User" filter={recipientUserFilter} value={cc4UserId} data-field="cc4UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                            </lightning-record-picker>
+                                        </div>
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                            <lightning-record-picker label={label.RecipientCc5} placeholder="Search User..." object-api-name="User" filter={recipientUserFilter} value={cc5UserId} data-field="cc5UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                            </lightning-record-picker>
+                                        </div>
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                            <lightning-record-picker label={label.RecipientCc6} placeholder="Search User..." object-api-name="User" filter={recipientUserFilter} value={cc6UserId} data-field="cc6UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                            </lightning-record-picker>
+                                        </div>
+                                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                            <lightning-record-picker label={label.RecipientCc7} placeholder="Search User..." object-api-name="User" filter={recipientUserFilter} value={cc7UserId} data-field="cc7UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                            </lightning-record-picker>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </lightning-accordion-section>
+                    </lightning-accordion>
+                </template>
+            </template>
+            <template if:true={isConfirmStep}>
+                <template for:each={exactsMissingWarnings} for:item="warning">
+                    <div key={warning.key} class="slds-notify slds-notify_alert slds-alert_warning slds-m-top_medium" role="alert">
+                        <span class="slds-assistive-text">warning</span>
+                        <h2>{warning.message}</h2>
+                    </div>
+                </template>
+                <lightning-accordion class="confirm-accordion" allow-multiple-sections-open active-section-name={activeConfirmSections}>
+                    <!-- 対象商品 -->
+                    <lightning-accordion-section name="products" label={label.TargetProduct}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <template for:each={selectedProductMasterRows} for:item="row">
+                                <div key={row.opportunityLineItemId} class="slds-box slds-theme_default slds-m-bottom_small">
+                                    <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                        <dt class="slds-item_label">{label.Product}</dt>
+                                        <dd class="slds-item_detail">{row.productName}</dd>
+                                    </dl>
+                                </div>
+                            </template>
+                        </div>
+                    </lightning-accordion-section>
+                    <!-- 選択商品対応製品 -->
+                    <template if:true={hasSelectedProductMasterRows}>
+                        <lightning-accordion-section name="productMasters" label={label.SelectedProductDetails}>
+                            <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                                <template for:each={selectedProductMasterRows} for:item="row">
+                                    <div key={row.opportunityLineItemId} class="slds-box slds-theme_default slds-m-bottom_small">
+                                        <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                            <dt class="slds-item_label">{label.Product}</dt>
+                                            <dd class="slds-item_detail">{row.productName}</dd>
+                                            <dt class="slds-item_label">{label.RequestedTransferPrice}</dt>
+                                            <dd class="slds-item_detail">{row.requestPrice}</dd>
+                                            <dt class="slds-item_label">{label.SampleProductName}</dt>
+                                            <dd class="slds-item_detail">{row.productMasterName}</dd>
+                                            <dt class="slds-item_label">{label.ProductCode}</dt>
+                                            <dd class="slds-item_detail">{row.productMasterCode}</dd>
+                                            <dt class="slds-item_label">{label.SWIRProduct}</dt>
+                                            <dd class="slds-item_detail">{row.swirDisplay}</dd>
+                                        </dl>
+                                    </div>
+                                </template>
+                            </div>
+                        </lightning-accordion-section>
+                    </template>
+                    <!-- 添付資料 -->
+                    <lightning-accordion-section name="attachments" label={label.AttachedDocuments}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <template if:true={hasUploadedFiles}>
+                                <template for:each={confirmUploadedFiles} for:item="file">
+                                    <div key={file.documentId} class="slds-box slds-theme_default slds-m-bottom_small">
+                                        <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                            <dt class="slds-item_label">{label.FileName}</dt>
+                                            <dd class="slds-item_detail">
+                                                <lightning-formatted-url value={file.downloadUrl} label={file.name} target="_blank">
+                                                </lightning-formatted-url>
+                                            </dd>
+                                            <dt class="slds-item_label">{label.DocumentType}</dt>
+                                            <dd class="slds-item_detail">{file.fileTypeLabel}</dd>
+                                        </dl>
+                                    </div>
+                                </template>
+                            </template>
+                            <template if:false={hasUploadedFiles}>
+                                <p class="slds-text-color_weak">{label.NotUploaded}</p>
+                            </template>
+                        </div>
+                    </lightning-accordion-section>
+                    <!-- 顧客取引審査情報 -->
+                    <lightning-accordion-section name="customer" label={label.CustomerInformation}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <div class="slds-box slds-theme_default">
+                                <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                        <!-- Sales: Account審査警告（該当時のみ赤字表示） -->
+                                        <template if:true={showSalesBCustomerWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.BCustomerWarning}</div>
+                                        </template>
+                                        <template if:true={showSalesDeadlineExpiredWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.ExactsExpired}</div>
+                                        </template>
+                                    <dt class="slds-item_label">{label.SalesAccountName}</dt>
+                                    <dd class="slds-item_detail">
+                                        <template lwc:if={salesAccountUrl}>
+                                            <lightning-formatted-url value={salesAccountUrl} label={custInfo.salesCustName} target="_blank">
+                                            </lightning-formatted-url>
+                                        </template>
+                                        <template lwc:else>{custInfo.salesCustName}</template>
+                                    </dd>
+                                    <dt class="slds-item_label">{label.SalesAccountExactsNumber}</dt>
+                                    <dd class="slds-item_detail">
+                                        <template lwc:if={salesExactsUrl}>
+                                            <lightning-formatted-url value={salesExactsUrl} label={custInfo.salesExactSid} target="_blank">
+                                            </lightning-formatted-url>
+                                        </template>
+                                        <template lwc:else>{custInfo.salesExactSid}</template>
+                                    </dd>
+                                    <dt class="slds-item_label">{label.SalesAccountCountryRegion}</dt>
+                                    <dd class="slds-item_detail">{custInfo.salesDestination}</dd>
+                                    <dt class="slds-item_label">{label.SalesAccountAddress}</dt>
+                                    <dd class="slds-item_detail">{custInfo.salesLocation}</dd>
+                                    <div class="confirm-break">
+                                    </div>
+                                        <!-- Route: Account審査警告（該当時のみ赤字表示） -->
+                                        <template if:true={showRouteBCustomerWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.BCustomerWarning}</div>
+                                        </template>
+                                        <template if:true={showRouteDeadlineExpiredWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.ExactsExpired}</div>
+                                        </template>
+                                    <dt class="slds-item_label">{label.RouteAccountName}</dt>
+                                    <dd class="slds-item_detail">
+                                        <template lwc:if={routeAccountUrl}>
+                                            <lightning-formatted-url value={routeAccountUrl} label={custInfo.routeCustName} target="_blank">
+                                            </lightning-formatted-url>
+                                        </template>
+                                        <template lwc:else>{custInfo.routeCustName}</template>
+                                    </dd>
+                                    <dt class="slds-item_label">{label.RouteAccountExactsNumber}</dt>
+                                    <dd class="slds-item_detail">
+                                        <template lwc:if={routeExactsUrl}>
+                                            <lightning-formatted-url value={routeExactsUrl} label={custInfo.routeExactSid} target="_blank">
+                                            </lightning-formatted-url>
+                                        </template>
+                                        <template lwc:else>{custInfo.routeExactSid}</template>
+                                    </dd>
+                                    <dt class="slds-item_label">{label.RouteAccountCountryRegion}</dt>
+                                    <dd class="slds-item_detail">{custInfo.routeDestination}</dd>
+                                    <dt class="slds-item_label">{label.RouteAccountAddress}</dt>
+                                    <dd class="slds-item_detail">{custInfo.routeLocation}</dd>
+                                    <div class="confirm-break">
+                                    </div>
+                                        <!-- Final: Account審査警告（該当時のみ赤字表示） -->
+                                        <template if:true={showFinalBCustomerWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.BCustomerWarning}</div>
+                                        </template>
+                                        <template if:true={showFinalDeadlineExpiredWarning}>
+                                            <div class="slds-size_1-of-1 account-warning-text slds-m-top_x-small slds-m-bottom_x-small">{label.ExactsExpired}</div>
+                                        </template>
+                                    <dt class="slds-item_label">{label.FinalAccountName}</dt>
+                                    <dd class="slds-item_detail">
+                                        <template lwc:if={finalAccountUrl}>
+                                            <lightning-formatted-url value={finalAccountUrl} label={custInfo.finalCustName} target="_blank">
+                                            </lightning-formatted-url>
+                                        </template>
+                                        <template lwc:else>{custInfo.finalCustName}</template>
+                                    </dd>
+                                    <dt class="slds-item_label">{label.FinalAccountExactsNumber}</dt>
+                                    <dd class="slds-item_detail">
+                                        <template lwc:if={finalExactsUrl}>
+                                            <lightning-formatted-url value={finalExactsUrl} label={custInfo.finalExactSid} target="_blank">
+                                            </lightning-formatted-url>
+                                        </template>
+                                        <template lwc:else>{custInfo.finalExactSid}</template>
+                                    </dd>
+                                    <dt class="slds-item_label">{label.FinalAccountCountryRegion}</dt>
+                                    <dd class="slds-item_detail">{custInfo.finalDestination}</dd>
+                                    <dt class="slds-item_label">{label.FinalAccountAddress}</dt>
+                                    <dd class="slds-item_detail">{custInfo.finalLocation}</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </lightning-accordion-section>
+                    <!-- 依頼内容 -->
+                    <lightning-accordion-section name="request" label={label.RequestDetails}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <div class="slds-box slds-theme_default">
+                                <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                    <dt class="slds-item_label">{label.SampleStatus}</dt>
+                                    <dd class="slds-item_detail">{sampleStatusDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RequestedQuantity}</dt>
+                                    <dd class="slds-item_detail">{requestQty}</dd>
+                                    <dt class="slds-item_label">{label.RequestedDeliveryDate}</dt>
+                                    <dd class="slds-item_detail">
+                                        <lightning-formatted-date-time value={requestDelvDate}
+                                            year="numeric" month="2-digit" day="2-digit" time-zone="UTC">
+                                        </lightning-formatted-date-time>
+                                    </dd>
+                                    <dt class="slds-item_label">{label.Currency}</dt>
+                                    <dd class="slds-item_detail">{currencyIsoCode}</dd>
+                                    <dt class="slds-item_label">{label.Remarks}</dt>
+                                    <dd class="slds-item_detail pre-line">{remarks}</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </lightning-accordion-section>
+                    <!-- 送信先 -->
+                    <lightning-accordion-section name="recipients" label={label.Recipient}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <div class="slds-box slds-theme_default">
+                                <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                    <dt class="slds-item_label">{label.RecipientTo}</dt>
+                                    <dd class="slds-item_detail">{toUserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc1}</dt>
+                                    <dd class="slds-item_detail">{cc1UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc2}</dt>
+                                    <dd class="slds-item_detail">{cc2UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc3}</dt>
+                                    <dd class="slds-item_detail">{cc3UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc4}</dt>
+                                    <dd class="slds-item_detail">{cc4UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc5}</dt>
+                                    <dd class="slds-item_detail">{cc5UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc6}</dt>
+                                    <dd class="slds-item_detail">{cc6UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc7}</dt>
+                                    <dd class="slds-item_detail">{cc7UserDisplay}</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </lightning-accordion-section>
+                </lightning-accordion>
+            </template>
+        </section>
+        <!-- 本文だけをスクロールし、headerとfooterは常にパネル内に表示する。 -->
+        <footer class="footer-actions">
+            <template if:true={isViewMode}>
+                <lightning-button label={label.Close} onclick={close} disabled={busy}>
+                </lightning-button>
+            </template>
+            <template if:true={isInputStep}>
+                <lightning-button label={label.Cancel} onclick={close} disabled={busy}>
+                </lightning-button>
+                <lightning-button variant="brand" label={label.ConfirmInput} onclick={handleInputComplete} disabled={saveDisabled}>
+                </lightning-button>
+            </template>
+            <template if:true={showConfirmActions}>
+                <lightning-button label={label.Back} onclick={handleBackToInput} disabled={busy}>
+                </lightning-button>
+                <lightning-button variant="brand" label={executeLabel} onclick={handleExecute} disabled={executeDisabled}>
+                </lightning-button>
+            </template>
+        </footer>
+    </div>
+</template>

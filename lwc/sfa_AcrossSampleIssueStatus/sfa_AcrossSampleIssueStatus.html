@@ -1,0 +1,85 @@
+<template>
+    <lightning-card title={cardTitle} icon-name="standard:case">
+        <lightning-button-icon slot="actions" icon-name="utility:refresh" alternative-text="Refresh" title="Refresh" onclick={handleRefresh} disabled={refreshing}>
+        </lightning-button-icon>
+        <template if:true={loading}>
+            <lightning-spinner alternative-text="Loading" size="small">
+            </lightning-spinner>
+        </template>
+        <template if:true={errorMessage}>
+            <div class="slds-notify slds-notify_alert slds-alert_error slds-m-around_small" role="alert">
+                <span class="slds-assistive-text">error</span>
+                <h2>{errorMessage}</h2>
+            </div>
+        </template>
+        <template if:false={loading}>
+            <template if:true={hasHistory}>
+                <div class="history-list">
+                    <template for:each={displayHistoryRows} for:item="row">
+                        <article key={row.caseId} class="history-item slds-p-around_small">
+                            <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                                <!-- ACROSS利用資格がある場合のみケース番号をリンク表示する。 -->
+                                <template lwc:if={row.canOpenAcrossCase}>
+                                    <button class="case-link slds-button slds-button_reset" data-id={row.caseId} onclick={navigateToCase} title="Open Case">{row.caseNumber}</button>
+                                </template>
+                                <template lwc:else>
+                                    <span>{row.caseNumber}</span>
+                                </template>
+                                <span class={row.statusClass}>{row.issueStatusLabel}</span>
+                            </div>
+                            <dl class="history-fields">
+                                <dt>{label.FinalAccountName}:</dt>
+                                <dd>{row.accountCustName}</dd>
+                                <dt>{label.RouteAccountName}:</dt>
+                                <dd>{row.distributionCustName}</dd>
+                                <dt>{label.ProductName}:</dt>
+                                <dd>{row.productMasterName}</dd>
+                                <dt>{label.ShipmentQuantity}:</dt>
+                                <dd>{row.shipQty}</dd>
+                                <dt>{label.ShipmentDate}:</dt>
+                                <dd>
+                                    <lightning-formatted-date-time value={row.shipDate} year="numeric" month="2-digit" day="2-digit" time-zone="UTC">
+                                    </lightning-formatted-date-time>
+                                </dd>
+                                <dt>{label.Currency}:</dt>
+                                <dd>{row.curr}</dd>
+                                <dt>{label.AgreedPrice}:</dt>
+                                <dd>{row.fixPric}</dd>
+                            </dl>
+                            <div class="slds-m-top_small slds-text-align_right">
+                                <lightning-button label={label.Reference} data-id={row.caseId} onclick={handleView}>
+                                </lightning-button>
+                                <template if:true={row.showCopy}>
+                                    <lightning-button class="slds-m-left_x-small" label={label.Copy} data-id={row.caseId} onclick={handleCopy}>
+                                    </lightning-button>
+                                </template>
+                                <template if:true={row.showResubmit}>
+                                    <lightning-button class="slds-m-left_x-small" variant="brand" label={label.Resubmission} data-id={row.caseId} onclick={handleResubmit}>
+                                    </lightning-button>
+                                </template>
+                            </div>
+                        </article>
+                    </template>
+                </div>
+            </template>
+        </template>
+    </lightning-card>
+    <template if:true={modalOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-label={modalTitle} class="history-modal">
+            <div class="history-modal-container">
+                <div class="sample-dialog">
+                    <button type="button" class="history-modal-close" title={label.Close} aria-label={label.Close} disabled={formBusy} onclick={closeModal}>
+                        <span class="history-close-mark" aria-hidden="true">
+                        </span>
+                        <span class="slds-assistive-text">{label.Close}</span>
+                    </button>
+                    <!-- 新規と同じ共通パネルを表示する。外枠ではスクロールしない。 -->
+                    <c-sfa_-across-sample-form mode={formMode} opportunity-id={recordId} case-id={selectedCaseId} onclose={closeModal} onsuccess={handleSuccess} onbusychange={handleBusyChange} onrefreshrequest={handleRefresh}>
+                    </c-sfa_-across-sample-form>
+                </div>
+            </div>
+        </section>
+        <div class="history-backdrop">
+        </div>
+    </template>
+</template>

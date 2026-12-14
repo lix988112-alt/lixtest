@@ -1,0 +1,253 @@
+<template>
+    <div class={pageWrapperClass}>
+        <div class={panelClass}>
+        <header class="sample-panel-header">
+            <h2 class="sample-panel-title">{panelHeader}</h2>
+        </header>
+        <section class="sample-form" aria-busy={busy}>
+            <template if:true={showGlobalSpinner}>
+                <lightning-spinner alternative-text="Processing" size="small">
+                </lightning-spinner>
+            </template>
+            <template if:true={errorMessage}>
+                <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_medium" role="alert">{errorMessage}</div>
+            </template>
+            <template if:true={showReturnReason}>
+                <section class="return-reason slds-m-bottom_medium">
+                    <div class="slds-text-title_bold">{label.HQComment}</div>
+                    <div class="pre-line slds-m-top_x-small">{returnReason}</div>
+                </section>
+            </template>
+            <template if:true={isInputStep}>
+                <lightning-accordion class="input-accordion" allow-multiple-sections-open active-section-name={activeInputSections}>
+                    <!-- 販売会社情報 -->
+                    <lightning-accordion-section name="account" label={label.NoOppSalesCompanyInfo}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <lightning-record-picker label={label.NoOppSalesCompanyName} placeholder="取引先を検索..." object-api-name="Account" value={accountId} filter={accountFilter} onchange={handleAccountChange} required disabled={accountPickerDisabled}>
+                            </lightning-record-picker>
+                        </div>
+                    </lightning-accordion-section>
+                    <!-- 製品情報：商談商品選択は行わない。 -->
+                    <lightning-accordion-section name="product" label={label.NoOppProductInfo}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <div class="slds-grid slds-gutters slds-wrap">
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                    <lightning-record-picker label={label.ProductName} placeholder="製品を検索..." object-api-name="ProductMaster__c" value={productMasterId} display-info={productMasterDisplayInfo} matching-info={productMasterMatchingInfo} filter={productMasterFilter} required onchange={handleProductMasterChange} disabled={mutationDisabled}>
+                                    </lightning-record-picker>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                    <lightning-input type="text" label={label.ProductCode} value={productMasterCode} disabled>
+                                    </lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                    <lightning-input type="number" label={label.RequestedTransferPrice} value={requestPrice} min="0" max="9999999.99" step="0.01" onchange={handleRequestPriceChange} disabled={mutationDisabled}>
+                                    </lightning-input>
+                                </div>
+                            </div>
+                        </div>
+                    </lightning-accordion-section>
+                    <lightning-accordion-section name="request" label={label.RequestDetails}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <div class="slds-grid slds-gutters slds-wrap">
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                    <lightning-combobox label={label.SampleStatus} value={sampleStatus} options={sampleStatusOptions} onchange={handleSampleStatusChange} disabled={mutationDisabled}>
+                                    </lightning-combobox>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                    <lightning-input type="number" label={label.RequestedQuantity} value={requestQty} min="0" max="9999999" step="1" onchange={handleRequestQtyChange} disabled={mutationDisabled}>
+                                    </lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                    <lightning-input type="date"  date-style="short" label={label.RequestedDeliveryDate} value={requestDelvDate} onchange={handleRequestDate} disabled={mutationDisabled}>
+                                    </lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                    <lightning-combobox label={label.Currency} value={currencyIsoCode} options={currencyOptions} onchange={handleCurrencyChange} disabled={mutationDisabled}>
+                                    </lightning-combobox>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1">
+                                    <lightning-textarea label={label.Remarks} value={remarks} onchange={handleRemarksChange} disabled={mutationDisabled}>
+                                    </lightning-textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </lightning-accordion-section>
+                    <lightning-accordion-section name="attachments" label={label.AttachedDocuments}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <lightning-file-upload label={label.UploadFiles} name="noOppFileUploader"
+                                multiple file-field-name="SampleRequestFileUpload__c"
+                                file-field-value={uploadSessionId} onuploadfinished={handleUploadFinished}
+                                disabled={uploadDisabled}>
+                            </lightning-file-upload>
+                            <template if:true={hasUploadedFiles}>
+                                <template for:each={uploadedFiles} for:item="file">
+                                    <div key={file.documentId} class="slds-m-bottom_small slds-grid slds-grid_vertical-align-center">
+                                        <lightning-formatted-url value={file.downloadUrl} label={file.name} target="_blank">
+                                        </lightning-formatted-url>
+                                        <template if:true={file.removable}>
+                                            <lightning-button-icon class="slds-m-left_small" icon-name="utility:delete"
+                                                alternative-text={label.DeleteFile} title={label.DeleteFile} data-id={file.documentId}
+                                                onclick={handleRemoveFile} disabled={busy}>
+                                            </lightning-button-icon>
+                                        </template>
+                                    </div>
+                                </template>
+                            </template>
+                        </div>
+                    </lightning-accordion-section>
+                    <!-- 送信先 -->
+                    <lightning-accordion-section name="recipients" label={label.Recipient}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <template if:true={showRecipientPickers}>
+                                <div class="slds-grid slds-gutters slds-wrap">
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-record-picker label={label.RecipientTo} placeholder="ユーザを検索..." object-api-name="User" filter={recipientUserFilter} value={toUserId} onchange={handleToUserChange} required disabled={mutationDisabled}>
+                                        </lightning-record-picker>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-record-picker label={label.RecipientCc1} placeholder="ユーザを検索..." object-api-name="User" filter={recipientUserFilter} value={cc1UserId} data-field="cc1UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                        </lightning-record-picker>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-record-picker label={label.RecipientCc2} placeholder="ユーザを検索..." object-api-name="User" filter={recipientUserFilter} value={cc2UserId} data-field="cc2UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                        </lightning-record-picker>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-record-picker label={label.RecipientCc3} placeholder="ユーザを検索..." object-api-name="User" filter={recipientUserFilter} value={cc3UserId} data-field="cc3UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                        </lightning-record-picker>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-record-picker label={label.RecipientCc4} placeholder="ユーザを検索..." object-api-name="User" filter={recipientUserFilter} value={cc4UserId} data-field="cc4UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                        </lightning-record-picker>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-record-picker label={label.RecipientCc5} placeholder="ユーザを検索..." object-api-name="User" filter={recipientUserFilter} value={cc5UserId} data-field="cc5UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                        </lightning-record-picker>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-record-picker label={label.RecipientCc6} placeholder="ユーザを検索..." object-api-name="User" filter={recipientUserFilter} value={cc6UserId} data-field="cc6UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                        </lightning-record-picker>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <lightning-record-picker label={label.RecipientCc7} placeholder="ユーザを検索..." object-api-name="User" filter={recipientUserFilter} value={cc7UserId} data-field="cc7UserId" onchange={handleCcUserChange} disabled={mutationDisabled}>
+                                        </lightning-record-picker>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </lightning-accordion-section>
+                </lightning-accordion>
+            </template>
+            <template if:true={isConfirmStep}>
+                <lightning-accordion class="confirm-accordion" allow-multiple-sections-open active-section-name={activeConfirmSections}>
+                    <lightning-accordion-section name="account" label={label.NoOppSalesCompanyInfo}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <div class="slds-box slds-theme_default">
+                                <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                    <dt class="slds-item_label">{label.NoOppSalesCompanyName}</dt>
+                                    <dd class="slds-item_detail">{accountName}</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </lightning-accordion-section>
+                    <lightning-accordion-section name="product" label={label.NoOppProductInfo}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <div class="slds-box slds-theme_default">
+                                <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                    <dt class="slds-item_label">{label.ProductName}</dt>
+                                    <dd class="slds-item_detail">{productMasterName}</dd>
+                                    <dt class="slds-item_label">{label.ProductCode}</dt>
+                                    <dd class="slds-item_detail">{productMasterCode}</dd>
+                                    <dt class="slds-item_label">{label.RequestedTransferPrice}</dt>
+                                    <dd class="slds-item_detail">{requestPrice}</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </lightning-accordion-section>
+                    <lightning-accordion-section name="request" label={label.RequestDetails}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <div class="slds-box slds-theme_default">
+                                <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                    <dt class="slds-item_label">{label.SampleStatus}</dt>
+                                    <dd class="slds-item_detail">{sampleStatusDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RequestedQuantity}</dt>
+                                    <dd class="slds-item_detail">{requestQty}</dd>
+                                    <dt class="slds-item_label">{label.RequestedDeliveryDate}</dt>
+                                    <dd class="slds-item_detail">
+                                        <lightning-formatted-date-time value={requestDelvDate}
+                                            year="numeric" month="2-digit" day="2-digit" time-zone="UTC">
+                                        </lightning-formatted-date-time>
+                                    </dd>
+                                    <dt class="slds-item_label">{label.Currency}</dt>
+                                    <dd class="slds-item_detail">{currencyIsoCode}</dd>
+                                    <dt class="slds-item_label">{label.Remarks}</dt>
+                                    <dd class="slds-item_detail pre-line">{remarks}</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </lightning-accordion-section>
+                    <lightning-accordion-section name="attachments" label={label.AttachedDocuments}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <template if:true={hasUploadedFiles}>
+                                <template for:each={uploadedFiles} for:item="file">
+                                    <div key={file.documentId} class="slds-m-bottom_small">
+                                        <lightning-formatted-url value={file.downloadUrl} label={file.name} target="_blank">
+                                        </lightning-formatted-url>
+                                    </div>
+                                </template>
+                            </template>
+                            <template if:false={hasUploadedFiles}>
+                                <p class="slds-text-color_weak">{label.NotUploaded}</p>
+                            </template>
+                        </div>
+                    </lightning-accordion-section>
+                    <!-- 送信先 -->
+                    <lightning-accordion-section name="recipients" label={label.Recipient}>
+                        <div class="section-content slds-p-horizontal_medium slds-p-bottom_medium">
+                            <div class="slds-box slds-theme_default">
+                                <dl class="slds-list_horizontal slds-wrap confirm-list">
+                                    <dt class="slds-item_label">{label.RecipientTo}</dt>
+                                    <dd class="slds-item_detail">{toUserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc1}</dt>
+                                    <dd class="slds-item_detail">{cc1UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc2}</dt>
+                                    <dd class="slds-item_detail">{cc2UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc3}</dt>
+                                    <dd class="slds-item_detail">{cc3UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc4}</dt>
+                                    <dd class="slds-item_detail">{cc4UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc5}</dt>
+                                    <dd class="slds-item_detail">{cc5UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc6}</dt>
+                                    <dd class="slds-item_detail">{cc6UserDisplay}</dd>
+                                    <dt class="slds-item_label">{label.RecipientCc7}</dt>
+                                    <dd class="slds-item_detail">{cc7UserDisplay}</dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </lightning-accordion-section>
+
+                </lightning-accordion>
+            </template>
+        </section>
+        <footer class="footer-actions">
+            <template if:true={showCloseOnly}>
+                <lightning-button label={label.Close} onclick={close} disabled={busy}>
+                </lightning-button>
+            </template>
+            <template if:true={isInputStep}>
+                <lightning-button label={label.Cancel} onclick={close} disabled={busy}>
+                </lightning-button>
+                <lightning-button variant="brand" label={label.ConfirmInput} onclick={handleInputComplete} disabled={saveDisabled}>
+                </lightning-button>
+            </template>
+            <template if:true={showConfirmActions}>
+                <lightning-button label={label.Back} onclick={handleBackToInput} disabled={busy}>
+                </lightning-button>
+                <lightning-button variant="brand" label={executeLabel} onclick={handleExecute} disabled={executeDisabled}>
+                </lightning-button>
+            </template>
+        </footer>
+        </div>
+    </div>
+</template>

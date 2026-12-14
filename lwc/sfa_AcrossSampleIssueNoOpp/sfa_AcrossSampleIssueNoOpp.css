@@ -1,0 +1,171 @@
+:host {
+    /* 标题背景 */
+    --slds-c-accordion-summary-color-background: #f3f3f3;
+
+    /* Hover 时文字颜色 */
+    --slds-c-accordion-heading-text-color-hover: #181818;
+
+    /* Section 分隔线颜色 */
+    --slds-c-accordion-section-color-border: #dddbda;
+
+    /* 缩小灰色标题区域上下高度 */
+    --slds-c-accordion-section-spacing-block-start: 0.5rem;
+    --slds-c-accordion-section-spacing-block-end: 0.5rem;
+}
+
+.confirm-wrapper {
+    background: #f3f3f3;
+}
+
+.confirm-list dt {
+    width: 30%;
+    padding: 0.5rem 0;
+    /* font-weight: 600; */
+}
+
+.confirm-list dd {
+    width: 70%;
+    padding: 0.5rem 0;
+}
+
+.pre-line {
+    white-space: pre-line;
+}
+
+.slds-section__title {
+    border-radius: 0.25rem;
+}
+
+.confirm-break {
+    flex-basis: 100%;
+    height: 1rem;
+}
+
+:host {
+    display: block;
+}
+
+/* 入力画面と確認画面のSection間隔を統一 */
+.input-accordion,
+.confirm-accordion {
+    display: block;
+}
+
+/* 確認画面の読取専用値が長い場合も崩れないようにする */
+.confirm-list .slds-item_detail {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.footer-actions {
+    width: 100%;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    min-height: 3.5rem;
+    padding: 0.75rem 1rem;
+    background: #f3f3f3;
+    border-top: 1px solid #c9c9c9;
+
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+/* Accordionタイトルと展開内容の間隔 */
+.section-content {
+    padding-top: 0.5rem;
+}
+/* 高さとスクロール領域をこのコンポーネント内で完結させる。 */
+.sample-panel {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: calc(100vh - 8rem);
+    height: calc(100dvh - 8rem);
+    max-height: 60rem;
+    min-height: 0;
+    overflow: hidden;
+    background: #fff;
+    border-radius: 0.25rem;
+    color: #181818;
+}
+.sample-panel-header {
+    padding: 1rem;
+    background: #fff;
+    border-bottom: 1px solid #c9c9c9;
+    text-align: center;
+}
+.sample-panel-title {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.5;
+    font-weight: 400;
+}
+.sample-form {
+    position: relative;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1rem;
+}
+.return-reason {
+    border-left: 0.25rem solid #ba0517;
+    background: #fef1ee;
+    padding: 0.75rem 1rem;
+}
+.confirm-list .slds-item_detail.pre-line {
+    white-space: pre-line;
+}
+@media (max-width: 48rem) {
+    .confirm-list dt,
+    .confirm-list dd {
+        width: 100%;
+    }
+}
+/* EXACTS / B-customer warning messages */
+.account-warning-text {
+    color: #fd0101;
+}
+
+/* タブ単独表示時の最大幅 */
+.sample-panel {
+    max-width: 75rem;
+    margin: 0 auto;
+}
+
+
+/* POCと同様に、独立ページはSalesforce側のスクロール領域を利用する。 */
+.page-wrapper {
+    padding: 0.5rem 1.5rem 0;
+    box-sizing: border-box;
+}
+
+.sample-panel.standalone-panel {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    /* 既存の画面高さ（8rem）と外側余白（0.5rem）を考慮する。 */
+    min-height: calc(100vh - 8.5rem);
+    min-height: calc(100dvh - 8.5rem);
+    max-height: none;
+    overflow: visible;
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.standalone-panel .sample-form {
+    flex: 1 0 auto;
+    overflow: visible;
+    overscroll-behavior: auto;
+}
+
+/* 独立ページの操作ボタンをスクロール領域の下端に固定し、中央に表示する。 */
+.standalone-panel .footer-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    background: rgba(243, 243, 243, 0.96);
+}

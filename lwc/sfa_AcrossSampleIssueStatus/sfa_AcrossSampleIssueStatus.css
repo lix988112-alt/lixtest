@@ -1,0 +1,124 @@
+:host {
+  display: block;
+}
+
+.history-list {
+  max-height: 31rem;
+  overflow-y: auto;
+}
+
+.history-item {
+  border-top: 1px solid #e5e5e5;
+}
+
+.history-item:first-child {
+  border-top: 0;
+}
+
+.case-link {
+  color: #0176d3;
+  font-weight: 700;
+  user-select: text;
+}
+
+.history-fields {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 42%) minmax(0, 58%);
+  row-gap: 0.125rem;
+}
+
+.history-fields dt {
+  color: #3e3e3c;
+}
+
+.history-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.status-issued {
+  background: #e3fcef;
+  color: #194e31;
+}
+
+.status-returned {
+  background: #fef1ee;
+  color: #8e030f;
+}
+
+
+/* 外枠は中央配置のみを担当し、本文のスクロールは共通フォームに委譲する。 */
+.history-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1rem;
+    box-sizing: border-box;
+}
+.history-modal-container {
+    width: 70vw;
+    max-width: 950px;
+    min-width: 480px;
+    /* 原有宽度设定保留 */
+    transform: translateY(-15px);
+}
+.sample-dialog {
+    position: relative;
+    width: 100%;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 24%);
+}
+.history-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    background: rgb(8 7 7 / 50%);
+}
+.history-modal-close {
+    position: absolute;
+    top: -2.5rem;
+    right: 0;
+    width: 2rem;
+    height: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid #c9c9c9;
+    border-radius: 0.25rem;
+    background: #fff;
+    cursor: pointer;
+}
+.history-modal-close:focus-visible {
+    outline: 2px solid #0176d3;
+    outline-offset: 2px;
+}
+.history-modal-close:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+.history-close-mark {
+    position: relative;
+    display: block;
+    width: 1.125rem;
+    height: 1.125rem;
+    pointer-events: none;
+}
+.history-close-mark::before,
+.history-close-mark::after {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    left: 0;
+    width: 1.125rem;
+    height: 2px;
+    background: #5c5c5c;
+}
+.history-close-mark::before {
+    transform: rotate(45deg);
+}
+.history-close-mark::after {
+    transform: rotate(-45deg);
+}
