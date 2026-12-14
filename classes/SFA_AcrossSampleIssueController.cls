@@ -1613,8 +1613,8 @@ public without sharing class SFA_AcrossSampleIssueController {
         c.ACROSS_ROTE_EXACTSID__c = route == null ? null : route.exactSidId;
         c.ACROSS_REQ_PRICE__c = price;
         c.ACROSS_SMPL_ST__c = req.sampleStatus;
-        // 国内外区分は国外固定とし、サンプルステータスに応じて事業カテゴリを設定する。
         c.ACROSS_AREA_KBN__c = '国外';
+        c.ACROSS_INT_EXT_KBN__c = '外販';
         if (req.sampleStatus == 'TS' || req.sampleStatus == 'ES' || req.sampleStatus == '外形サンプル') {
             c.ACROSS_JG_CTG__c = 'IS-CCD/CIS';
         } else if (req.sampleStatus == '評価ボード') {
