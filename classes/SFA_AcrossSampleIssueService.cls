@@ -159,16 +159,16 @@ public without sharing class SFA_AcrossSampleIssueService {
     }
 
     /**
-     * サンプル依頼Caseの回答・合意価格変更／キャンセル通知。
+     * サンプル依頼Caseの回答・合意納期変更／キャンセル通知。
      * OppoMailTo__cが設定されているCaseのみ対象とする。
-     * CANCELへの遷移を優先し、同時に価格が変更されてもキャンセル通知のみ送信する。
+     * CANCELへの遷移を優先し、同時に納期が変更されてもキャンセル通知のみ送信する。
      */
     public static void notifySampleRequestChanged(List<Case> records, Map<Id, Case> oldMap) {
         if (records == null || records.isEmpty() || oldMap == null || oldMap.isEmpty()) {
             return;
         }
 
-        List<Case> priceChangedCases = new List<Case>();
+        List<Case> delvDateChangedCases = new List<Case>();
         List<Case> canceledCases = new List<Case>();
         for (Case currentCase : records) {
             Case previousCase = oldMap.get(currentCase.Id);
@@ -185,12 +185,12 @@ public without sharing class SFA_AcrossSampleIssueService {
             if (currentCase.Status == 'CANCEL') {
                 continue;
             }
-            if (currentCase.ACROSS_FIX_PRIC__c != previousCase.ACROSS_FIX_PRIC__c) {
-                priceChangedCases.add(currentCase);
+            if (currentCase.ACROSS_DELV_DATE__c != previousCase.ACROSS_DELV_DATE__c) {
+                delvDateChangedCases.add(currentCase);
             }
         }
 
-        sendNotification(priceChangedCases, 'AcrossSampleRequestFixPricInput', false);
+        sendNotification(delvDateChangedCases, 'AcrossSampleRequestFixPricInput', false);
         sendNotification(canceledCases, 'AcrossSampleRequestCancel', false);
     }
 
